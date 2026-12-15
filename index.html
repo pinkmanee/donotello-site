@@ -400,8 +400,8 @@ function setMode(m) { document.body.classList.toggle("m2", m === 2); for (const 
 $("modes").onclick = (e) => { const b = e.target.closest("button"); if (b) { setMode(Number(b.dataset.m)); b.blur(); } };
 { let m = 1; try { m = Number(localStorage.getItem("dn-mode")) === 2 ? 2 : 1; } catch (e) {} setMode(m); }
 
-// the clock: the visitor's own time
-const PHONE_ZONE = undefined;   // put a place here, like "America/New_York", to pin the phone's clock to it
+// the clock: the phone shows his time, wherever the visitor is
+const PHONE_ZONE = "America/Los_Angeles";   // his time: San Diego. (South Dakota would be "America/Chicago".)
 function tick() {
   const d = new Date(), t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: PHONE_ZONE }).replace(/\s?[AP]M/i, "");
   $("lkTime").textContent = t; $("stTime").textContent = t;
