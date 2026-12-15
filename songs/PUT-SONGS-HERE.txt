@@ -1,0 +1,18 @@
+Put the 11 album songs in this folder as .mp3, named exactly like this
+(all small letters, a space on each side of the dash):
+
+  donotello - dr man.mp3
+  donotello - out the country.mp3
+  donotello - problem.mp3
+  donotello - same ol.mp3
+  donotello - no wins.mp3
+  donotello - crooked path.mp3
+  donotello - gotta spill.mp3
+  donotello - reason.mp3
+  donotello - oneway st.mp3
+  donotello - roadblock.mp3
+  donotello - dirty pour.mp3
+
+Rename the downloaded files to these names. One wrong letter and that song stays silent.
+Without the files the page still works: the player bar just stays silent.
+Only use files he gave you himself.

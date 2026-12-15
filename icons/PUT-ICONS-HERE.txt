@@ -1,0 +1,14 @@
+Put the app pictures in this folder as .png, named exactly like this (all small letters):
+
+  instagram.png
+  tiktok.png
+  spotify.png
+  youtube.png
+  soundcloud.png
+  applemusic.png
+  game.png       (optional)
+  merch.png      (optional)
+  tour.png       (optional)
+
+They are the same names as in the quietchiild-site icons folder, so you can copy those files over.
+Square pictures work best. Any picture that is missing shows a simple drawn icon instead.
