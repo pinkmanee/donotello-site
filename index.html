@@ -710,8 +710,8 @@ function gDraw() {
     const f = Math.floor(G.clock * 3) % 2;
     for (const v of G.rivals) sprite(c, RIVAL[f], Math.round(rx(v)), Math.round(ry(v)), 2, { X: v.kind[0], W: "#ffffff", K: "#160b02", Y: "#ffd400" }, false);
     if (G.ball) sprite(c, BALL, Math.round(G.ball.x - 8), G.oy + 2, 2, { K: "#160b02", W: "#ffffff" }, false);
-    c.fillStyle = "#ffd400"; for (const b of G.shots) { c.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 6, 2, 6); c.fillStyle = "#ff8a00"; c.fillRect(Math.round(b.x) - 1, Math.round(b.y), 2, 2); c.fillStyle = "#ffd400"; }
-    for (const b of G.bombs) { const z = Math.floor(G.clock * 12 + b.x) % 2; c.fillStyle = "#e23a1c"; c.fillRect(Math.round(b.x) - 1 + z, Math.round(b.y) - 6, 2, 3); c.fillRect(Math.round(b.x) - z, Math.round(b.y) - 3, 2, 3); }
+    for (const b of G.shots) { const x = Math.round(b.x), y = Math.round(b.y); c.fillStyle = "rgba(143,230,255,0.3)"; c.fillRect(x - 3, y - 9, 6, 13); c.fillStyle = "#8fe6ff"; c.fillRect(x - 1, y - 7, 2, 9); c.fillStyle = "#ffffff"; c.fillRect(x - 1, y - 7, 2, 3); }   // his throws: light blue
+    for (const b of G.bombs) { const x = Math.round(b.x), y = Math.round(b.y), z = Math.floor(G.clock * 12 + b.x) % 2; c.fillStyle = "rgba(255,138,0,0.35)"; c.fillRect(x - 5, y - 11, 10, 15); c.fillStyle = "#ff8a00"; c.fillRect(x - 2, y - 9, 4, 10); c.fillStyle = "#ffd400"; c.fillRect(x - 1, y - 3 - z * 3, 2, 4); c.fillStyle = "#ffffff"; c.fillRect(x - 1, y - 1, 2, 2); }   // their shots: glowing orange
     if (G.mode !== "over" && !(G.freeze > 0 && G.after !== "level" && Math.floor(G.clock * 12) % 2)) drawHer(c, Math.round(G.px) - 12, hy, 2, G.hcol, Math.floor(G.step * 9) % 2, G.move < 0 ? -1 : 1);
   }
   for (const p of G.parts) { c.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5)); c.fillStyle = p.c; c.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
