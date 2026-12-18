@@ -401,7 +401,7 @@ $("modes").onclick = (e) => { const b = e.target.closest("button"); if (b) { set
 { let m = 1; try { m = Number(localStorage.getItem("dn-mode")) === 2 ? 2 : 1; } catch (e) {} setMode(m); }
 
 // the clock: the phone shows his time, wherever the visitor is
-const PHONE_ZONE = "America/Los_Angeles";   // his time: San Diego. (South Dakota would be "America/Chicago".)
+const PHONE_ZONE = "America/Chicago";   // his time: South Dakota (Central). The Rapid City side would be "America/Denver".
 function tick() {
   const d = new Date(), t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: PHONE_ZONE }).replace(/\s?[AP]M/i, "");
   $("lkTime").textContent = t; $("stTime").textContent = t;
@@ -477,13 +477,13 @@ addEventListener("keydown", (e) => {
 });
 
 // ============================================================
-// THE GAME: "donotello maze". A masked pixel wrestler runs through a maze (a new one every level).
-//   arrows / W A S D / swipe = move        tap / space = start
-// Pick up every dot to finish the level. The spiders hunt her: touching one costs a heart (she has 3).
-// Grab a FIRE SWORD (one in each corner) and for a few seconds she burns the spiders instead.
-// HEARTS are the money for the outfits in the shop: 1 for every 10 dots, 3 for a spider, 10 for a level.
+// THE GAME: "donotello invaders". The masked wrestler stands at the bottom and throws fire at the rival masks coming down.
+//   left / right arrows, A / D, or the thumb stick = move        tap / space = start        he throws by himself
+// Knock out every rival to finish the wave. Their shots cost a heart (he has 3). If they reach him, it's over.
+// The 8 BALL that flies over the top is worth 100.
+// HEARTS are the money for the outfits in the shop: 1 for every 5 rivals, 3 for the 8 ball, 10 for a wave.
 // ============================================================
-// THE WRESTLER: 12 x 12 pixels, two walking steps. Each letter is a colour from HCOL below.
+// THE WRESTLER: 12 x 12 pixels, two steps. Each letter is a colour from HCOL below.
 // M = mask, W / K = eyes, Y = mouth of the mask, A = arms, T = top, G = belt, L = legs, R = boots
 const HER = [
   ["...MMMMMM...", "..MMMMMMMM..", "..MWKMMWKM..", "..MMMMMMMM..", "..MMMYYMMM..", "...MMMMMM...", ".AATTTTTTAA.", ".A.TTTTTT.A.", "...GGYYGG...", "...LLLLLL...", "...LL..LL...", "...RR..RR..."],
@@ -491,7 +491,6 @@ const HER = [
 ];
 const HCOL = { M: "#ff8a00", W: "#ffffff", K: "#160b02", Y: "#ffd400", A: "#ffb52e", T: "#f4f4f4", G: "#c45a00", L: "#ff8a00", R: "#e23a1c" };
 // THE OUTFITS. price = hearts to buy it, follow = unlocked by tapping a follow button, score = unlocked by reaching that score in one game.
-// col = which colours of HCOL this outfit changes.
 const SKINS = [
   { id: "classic", name: "ORANGE",   info: "THE CHAMP'S COLOURS", col: {} },
   { id: "sky",     name: "SKY BLUE", price: 30,  info: "COSTS 30 HEARTS", col: { M: "#3d8bff", A: "#8fc0ff", L: "#3d8bff", G: "#1c4fb0", R: "#ffd400" } },
@@ -501,98 +500,59 @@ const SKINS = [
   { id: "gold",    name: "GOLD",     score: 5000, info: "REACH 5000 IN ONE GAME", col: { M: "#ffd700", A: "#fff3a0", T: "#b8860b", L: "#ffd700", G: "#8a6508", R: "#fff3a0" } },
 ];
 const FOLLOW = { instagram: "https://www.instagram.com/dnotello/", soundcloud: "https://soundcloud.com/donotello666" };
-// THE SPIDERS: two leg positions. X = body (each spider has its own colour), W / K = eyes.
-const SPIDER = [
-  ["............", "X..X....X..X", ".X..X..X..X.", "..X.XXXX.X..", "...XXXXXX...", "XXXXWKKWXXXX", "...XXXXXX...", "..XXXXXXXX..", ".X.XXXXXX.X.", "X..X....X..X", "X...X..X...X", "............"],
-  ["............", ".X.X....X.X.", ".X..X..X..X.", "..X.XXXX.X..", "X..XXXXXX..X", ".XXXWKKWXXX.", "...XXXXXX...", "..XXXXXXXX..", ".X.XXXXXX.X.", ".X.X....X.X.", "X..X....X..X", "............"],
+// THE RIVALS: wrestling masks, 10 x 8 pixels, two faces. X = the mask (each row has its own colour), W / K = eye holes, Y = mouth.
+const RIVAL = [
+  ["..XXXXXX..", ".XXXXXXXX.", "XWWXXXXWWX", "XWKXXXXKWX", "XXXXYYXXXX", "XXXYYYYXXX", ".XXXXXXXX.", "..XX..XX.."],
+  ["..XXXXXX..", ".XXXXXXXX.", "XWWXXXXWWX", "XKWXXXXWKX", "XXXXXXXXXX", "XXXYYYYXXX", ".XXXXXXXX.", "...XXXX..."],
 ];
-const SPIDER_COLS = ["#ff8a00", "#58d0ff", "#ffb347", "#7ddc6a"];
-const SWORD = ["......WW", ".....WWW", "....WWW.", "G..WWW..", ".GWWW...", "..GG....", ".H.GG...", "H......."];   // W = blade, G = guard, H = handle
+const RIVAL_ROWS = [["#e23a1c", 30], ["#9a3ae0", 20], ["#3d8bff", 20], ["#35d04a", 10]];   // colour and points of each row, top row first
+const BALL = ["..KKKK..", ".KKKKKK.", "KKKWWKKK", "KKWKKWKK", "KKWKKWKK", "KKKWWKKK", ".KKKKKK.", "..KKKK.."];   // the 8 ball
 // ---------- easy tuning ----------
-const T = 12;              // one square of the maze, in game pixels
-const HER_SPEED = 6.4;     // squares per second
-const SPIDER_SPEED = 5.0;  // at level 1 (they get a little faster every level)
-const POWER_TIME = 7;      // seconds the fire sword lasts at level 1 (a little shorter every level, never under 3)
+const T = 12;              // the size everything is measured in, in game pixels
+const HIS_SPEED = 150;     // how fast he slides, game pixels per second
+const FIRE_EVERY = 0.34;   // seconds between his throws
 const LIVES = 3;
-const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const G = { open: false, land: false, mode: "ready", raf: 0, W: 300, H: 500, cols: 23, rows: 29, ox: 4, oy: 58, grid: [], dots: new Map(), left: 0, den: null, her: null, spiders: [], want: null, power: 0, combo: 0, lives: LIVES, level: 1, freeze: 0, after: "", banner: 0, score: 0, best: 0, run: 0, dotRun: 0, parts: [], clock: 0, last: 0, saved: false, paused: false, shake: 0, hcol: HCOL, maze: document.createElement("canvas") };
+const RW = 20, RH = 16, RGX = 28, RGY = 22;   // a rival's size on screen, and the gap from one to the next
+const G = { open: false, land: false, mode: "ready", raf: 0, W: 300, H: 500, cols: 23, rows: 29, ox: 4, oy: 58, px: 150, move: 0, byStick: false, step: 0, shots: [], bombs: [], rivals: [], total: 1, gx0: 0, gy0: 0, gdir: 1, fire: 0, bombT: 1, ball: null, ballT: 9, kills: 0, lives: LIVES, level: 1, freeze: 0, after: "", banner: 0, score: 0, best: 0, run: 0, parts: [], stars: [], clock: 0, last: 0, saved: false, paused: false, shake: 0, hcol: HCOL };
 const gcv = $("gcv"), gx = gcv.getContext("2d");
 function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; }
 // what this visitor has: hearts in the bank, the outfits they own, the one she wears, their best game
-const SAVE = Object.assign({ discs: 0, owned: ["classic"], skin: "classic", best: 0 }, store("dnmaze-save") || {});
+const SAVE = Object.assign({ discs: 0, owned: ["classic"], skin: "classic", best: 0 }, store("dninv-save") || JSON.parse(JSON.stringify((({ discs, owned, skin }) => ({ discs, owned, skin }))(store("dnmaze-save") || {}))));
 if (!SKINS.some((k) => k.id === SAVE.skin)) SAVE.skin = "classic";
-const keep = () => store("dnmaze-save", SAVE);
+const keep = () => store("dninv-save", SAVE);
 const skinCols = (id) => Object.assign({}, HCOL, (SKINS.find((k) => k.id === id) || SKINS[0]).col);
-G.best = Math.max((store("dnmaze-scores") || [])[0]?.s || 0, SAVE.best);
+G.best = Math.max((store("dninv-scores") || [])[0]?.s || 0, SAVE.best);
 const coarse = matchMedia("(pointer: coarse)").matches;
 // the pixel font for everything written inside the game (8 and 16 are the sizes it stays sharp at)
 const PF8 = '8px "Press Start 2P", monospace', PF16 = '16px "Press Start 2P", monospace';
 try { document.fonts.load(PF8); document.fonts.load(PF16); } catch (e) {}
 
-// ---- a new maze: random, the same left and right, no dead ends, with a den for the spiders in the middle ----
-function genMaze(cols, rows) {
-  const g = Array.from({ length: rows }, () => new Array(cols).fill(1)), mid = (cols - 1) / 2, cw = (mid + 1) / 2, ch = (rows - 1) / 2;
-  const open = (x, y) => { g[y][x] = 0; g[y][cols - 1 - x] = 0; };
-  const seen = Array.from({ length: ch }, () => new Array(cw).fill(false)), stack = [[0, 0]]; seen[0][0] = true; open(1, 1);
-  while (stack.length) {
-    const [cx, cy] = stack[stack.length - 1];
-    const opts = DIRS.filter(([dx, dy]) => { const nx = cx + dx, ny = cy + dy; return nx >= 0 && ny >= 0 && nx < cw && ny < ch && !seen[ny][nx]; });
-    if (!opts.length) { stack.pop(); continue; }
-    const [dx, dy] = opts[Math.floor(Math.random() * opts.length)];
-    open(1 + cx * 2 + dx, 1 + cy * 2 + dy); open(1 + (cx + dx) * 2, 1 + (cy + dy) * 2); seen[cy + dy][cx + dx] = true; stack.push([cx + dx, cy + dy]);
-  }
-  for (let pass = 0; pass < 4; pass++) for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
-    const x = 1 + cx * 2, y = 1 + cy * 2;
-    if (DIRS.filter(([dx, dy]) => g[y + dy][x + dx] === 0).length > 1) continue;
-    const walls = DIRS.filter(([dx, dy]) => g[y + dy][x + dx] === 1 && x + dx * 2 >= 1 && y + dy * 2 >= 1 && x + dx * 2 <= cols - 2 && y + dy * 2 <= rows - 2);
-    if (walls.length) { const [dx, dy] = walls[Math.floor(Math.random() * walls.length)]; open(x + dx, y + dy); }
-  }
-  let dy0 = Math.floor(rows / 2); if (dy0 % 2 === 0) dy0 -= 1;
-  const den = { x0: mid - 2, x1: mid + 2, y0: dy0 - 1, y1: dy0 + 1, y: dy0, mid };
-  for (let y = den.y0; y <= den.y1; y++) for (let x = den.x0; x <= den.x1; x++) g[y][x] = 0;
-  return { g, den };
-}
-const isOpen = (x, y) => y >= 0 && y < G.rows && x >= 0 && x < G.cols && G.grid[y][x] === 0;
-const inDen = (x, y) => x >= G.den.x0 && x <= G.den.x1 && y >= G.den.y0 && y <= G.den.y1;
-function drawMaze() {
-  const m = G.maze; m.width = G.cols * T; m.height = G.rows * T; const c = m.getContext("2d");
-  c.fillStyle = "#0d0702"; c.fillRect(0, 0, m.width, m.height);
-  for (let y = 0; y < G.rows; y++) for (let x = 0; x < G.cols; x++) {
-    if (G.grid[y][x] === 0) continue;
-    c.fillStyle = "#2e1705"; c.fillRect(x * T, y * T, T, T); c.fillStyle = "#ffb52e";
-    if (isOpen(x + 1, y)) c.fillRect(x * T + T - 2, y * T, 2, T); if (isOpen(x - 1, y)) c.fillRect(x * T, y * T, 2, T);
-    if (isOpen(x, y + 1)) c.fillRect(x * T, y * T + T - 2, T, 2); if (isOpen(x, y - 1)) c.fillRect(x * T, y * T, T, 2);
-  }
-  c.fillStyle = "rgba(255,138,0,0.10)"; c.fillRect(G.den.x0 * T, G.den.y0 * T, 5 * T, 3 * T);
-}
-function newLevel() {
-  const m = genMaze(G.cols, G.rows); G.grid = m.g; G.den = m.den; G.dots = new Map(); G.left = 0;
-  const startX = G.den.mid, startY = G.rows - 2, corners = [[1, 1], [G.cols - 2, 1], [1, G.rows - 2], [G.cols - 2, G.rows - 2]];
-  for (let y = 0; y < G.rows; y++) for (let x = 0; x < G.cols; x++) if (G.grid[y][x] === 0 && !inDen(x, y) && !(x === startX && y === startY)) { G.dots.set(y * G.cols + x, 1); G.left++; }
-  for (const [x, y] of corners) { if (G.dots.get(y * G.cols + x) === 1) G.left--; G.dots.set(y * G.cols + x, 2); }   // (a sword takes a dot's place, so that dot must not be counted)
-  drawMaze(); place(); G.banner = 2;
-}
-// everybody back to their starting spot (a new level, or after losing a heart)
-function place() {
-  G.her = { tx: G.den.mid, ty: G.rows - 2, dx: 0, dy: 0, p: 0, face: 1, step: 0 }; G.want = null; G.power = 0; G.combo = 0;
-  G.spiders = SPIDER_COLS.map((col, i) => ({ tx: G.den.mid - 1 + (i % 3), ty: G.den.y, dx: 0, dy: 0, p: 0, col, kind: i, wait: 0.8 + i * 2.2, dead: 0 }));
+
+const fieldW = () => G.cols * T, fieldH = () => G.rows * T, hisY = () => G.oy + fieldH() - 26;
+// a new wave of rivals: a block of them at the top, a little lower every wave
+function newWave() {
+  const nc = Math.max(5, Math.min(10, Math.floor((fieldW() - 60) / RGX))), nr = G.land ? 3 : 4; G.rivals = [];
+  for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) G.rivals.push({ c, r, kind: RIVAL_ROWS[(r + (4 - nr)) % 4] });
+  G.total = G.rivals.length; G.gx0 = G.ox + Math.floor((fieldW() - (nc - 1) * RGX - RW) / 2); G.gy0 = G.oy + 16 + Math.min(3, G.level - 1) * 6; G.gdir = 1;
+  G.shots = []; G.bombs = []; G.ball = null; G.ballT = 8 + Math.random() * 6; G.bombT = 1.2; G.banner = 1.6;
 }
 function gReset() {
-  Object.assign(G, { score: 0, run: 0, dotRun: 0, lives: LIVES, level: 1, parts: [], freeze: 0, after: "", saved: false, paused: false, shake: 0, hcol: skinCols(SAVE.skin) });
-  newLevel(); $("gOver").classList.remove("on"); $("gPauseBox").classList.remove("on"); $("gShop").classList.remove("on"); gMode();
+  Object.assign(G, { score: 0, run: 0, kills: 0, lives: LIVES, level: 1, parts: [], freeze: 0, after: "", saved: false, paused: false, shake: 0, move: 0, fire: 0, step: 0, hcol: skinCols(SAVE.skin), px: G.ox + fieldW() / 2 });
+  G.stars = Array.from({ length: 40 }, () => [Math.random() * G.W, Math.random() * G.H, 10 + Math.random() * 30]);
+  newWave(); $("gOver").classList.remove("on"); $("gPauseBox").classList.remove("on"); $("gShop").classList.remove("on"); gMode();
 }
 function gMode() { $("game").classList.toggle("run", G.mode === "run" && !G.paused); }
 function gStart() { G.mode = "run"; gReset(); }
-const px = (e) => G.ox + (e.tx + e.dx * e.p) * T, py = (e) => G.oy + (e.ty + e.dy * e.p) * T;
 function burst(n, x, y, pw, cols, up) { for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: (Math.random() - 0.5) * pw, vy: (Math.random() - 0.5) * pw - (up || 0), c: cols[i % cols.length], life: 0.3 + Math.random() * 0.5 }); }
-const FIRE = ["#ffb52e", "#c45a00", "#ff8a00", "#ffe9c2"];
-function steer(x, y) { if (G.mode === "run" && !G.paused) G.want = [x, y]; }
+const FIRE = ["#ffd400", "#ff8a00", "#e23a1c", "#ffffff"];
+// left / right moves him; anything else (up, down, letting go) stops him
+function steer(x, y) { if (G.mode !== "run" || G.paused) return; G.move = x; G.byStick = !!stick; }
 function gPress() { if (!G.paused && G.mode === "ready") gStart(); }
 function gDie() {
   G.mode = "over"; gMode();
   SAVE.discs += G.run; SAVE.best = Math.max(SAVE.best, G.score); G.best = Math.max(G.best, SAVE.best); unlockByScore(); keep();
   $("gGot").textContent = "+" + G.run + " HEARTS · YOU HAVE " + SAVE.discs;
-  $("gScore").textContent = "SCORE " + G.score + " · LEVEL " + G.level;
+  $("gScore").textContent = "SCORE " + G.score + " · WAVE " + G.level;
   $("gName").value = store("dn-name") || ""; $("gForm").style.display = "flex";
   gBoard(""); loadTop().then(() => { if (G.mode === "over") gBoard(G.saved ? store("dn-name") : ""); });
   setTimeout(() => { if (G.mode === "over") $("gOver").classList.add("on"); }, 750);
@@ -620,7 +580,7 @@ function rudeName(name) {
 // one row per name: a better score replaces that name's old one
 function bestPerName(list) { const m = new Map(); for (const r of list) if (!m.has(r.n) || m.get(r.n) < r.s) m.set(r.n, r.s); return [...m].map(([n, s]) => ({ n, s })).sort((x, y) => y.s - x.s).slice(0, 10); }
 function gBoard(me) {
-  const list = worldTop || bestPerName(store("dnmaze-scores") || []);
+  const list = worldTop || bestPerName(store("dninv-scores") || []);
   $("gBoard").innerHTML = list.length ? list.slice(0, G.land ? 3 : 5).map((r, i) => `<li class="${me && r.n === me ? "me" : ""}"><span>${i + 1}. ${String(r.n).replace(/[<>&]/g, "")}</span><span>${r.s}</span></li>`).join("") : "<li><span>no scores yet. be the first</span></li>";
   $("gNote").textContent = worldTop ? "top scores from everybody" : "scores are saved on this device only";
 }
@@ -628,8 +588,8 @@ $("gForm").onsubmit = (e) => {
   e.preventDefault(); if (G.saved) return;
   const n = ($("gName").value.trim() || "ANON").toUpperCase().replace(/[^A-Z0-9 _.\-!]/g, "").slice(0, 10) || "ANON";
   if (rudeName(n)) { $("gName").value = ""; $("gName").placeholder = "PICK ANOTHER NAME"; $("gNote").textContent = "that name is not allowed. pick another one"; $("gName").focus(); return; }
-  const list = bestPerName([...(store("dnmaze-scores") || []), { n, s: G.score }]);
-  store("dnmaze-scores", list); store("dn-name", n); G.saved = true; if (list.length) G.best = Math.max(G.best, list[0].s);
+  const list = bestPerName([...(store("dninv-scores") || []), { n, s: G.score }]);
+  store("dninv-scores", list); store("dn-name", n); G.saved = true; if (list.length) G.best = Math.max(G.best, list[0].s);
   $("gForm").style.display = "none"; gBoard(n); $("gName").blur();
   if (G.score > 0) loadTop({ n, s: G.score }).then(() => gBoard(n));
 };
@@ -673,13 +633,11 @@ addEventListener("pointermove", (e) => {
   const [x, y] = toGame(e); stick.x = x; stick.y = y;
   let dx = x - stick.ox, dy = y - stick.oy; const d = Math.hypot(dx, dy);
   if (d > STICK_R) { stick.ox += dx * (d - STICK_R) / d; stick.oy += dy * (d - STICK_R) / d; dx = x - stick.ox; dy = y - stick.oy; }   // pulled past the edge: the stick follows the thumb
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) { steer(0, 0); return; }
   if (Math.abs(dx) > Math.abs(dy)) steer(dx > 0 ? 1 : -1, 0); else steer(0, dy > 0 ? 1 : -1);
 });
 addEventListener("pointerup", () => { stick = null; }); addEventListener("pointercancel", () => { stick = null; });
-// The stick is drawn in the same chunky pixels as the game: a ring of lilac dots and a pink knob with a heart.
-// On an upright phone it always sits in the middle under the maze (the knob follows the thumb, wherever the thumb is).
-// When the game is sideways there is no room under the maze, so there it shows up where the thumb lands.
+// The stick is drawn in the same chunky pixels as the game. On an upright phone it sits in the middle under the ring; sideways it shows up where the thumb lands.
 function drawStick(c) {
   if (G.mode !== "run" || G.paused) return;
   const below = G.oy + G.rows * T, fixed = !G.land && G.H - below > 90;
@@ -696,103 +654,83 @@ function drawStick(c) {
   for (let y = 0; y < 6; y++) for (let x = 0; x < 7; x++) if (HT[y][x] === "X") c.fillRect(kx - Math.floor(3.5 * k) + x * k, ky - 3 * k + y * k, k, k);
 }
 
-// move one of them along the maze; arrive() runs every time it lands on a new square and picks the next direction
-function walk(e, speed, dt, arrive) {
-  if (!e.dx && !e.dy) { arrive(e); if (!e.dx && !e.dy) return; }
-  e.p += speed * dt;
-  while (e.p >= 1) { e.tx += e.dx; e.ty += e.dy; e.p -= 1; arrive(e); if (!e.dx && !e.dy) { e.p = 0; break; } }
-}
-function herArrive(h) {
-  const k = h.ty * G.cols + h.tx, d = G.dots.get(k);
-  if (d) {
-    G.dots.delete(k);
-    if (d === 1) { G.left--; G.score += 10; if (++G.dotRun % 10 === 0) G.run++; }
-    else { G.score += 50; G.power = Math.max(3, POWER_TIME - (G.level - 1) * 0.5); G.combo = 0; burst(16, G.ox + h.tx * T + 6, G.oy + h.ty * T + 6, 120, FIRE, 30); for (const s of G.spiders) if (!s.wait && !s.dead) { s.tx += s.dx; s.ty += s.dy; s.dx = -s.dx; s.dy = -s.dy; s.p = 1 - s.p; } }
-    if (G.left <= 0) { G.freeze = 1.4; G.after = "level"; G.run += 10; burst(40, G.ox + h.tx * T + 6, G.oy + h.ty * T + 6, 260, ["#ffd95a", "#ff8a00", "#ffffff", "#ffb52e"], 40); }
-  }
-  const w = G.want;
-  if (w && isOpen(h.tx + w[0], h.ty + w[1])) { h.dx = w[0]; h.dy = w[1]; }
-  else if (!isOpen(h.tx + h.dx, h.ty + h.dy)) { h.dx = 0; h.dy = 0; }
-  if (h.dx) h.face = h.dx;
-}
-// where each spider wants to go: 0 = straight at her, 1 = ahead of her, 2 = wanders, 3 = hunts from far away, backs off to its corner up close
-function spiderArrive(s) {
-  const h = G.her; let tx = h.tx, ty = h.ty;
-  if (s.kind === 1) { tx += h.dx * 4; ty += h.dy * 4; }
-  if (s.kind === 3 && Math.abs(s.tx - h.tx) + Math.abs(s.ty - h.ty) < 7) { tx = 1; ty = G.rows - 2; }
-  let opts = DIRS.filter(([dx, dy]) => isOpen(s.tx + dx, s.ty + dy) && !(dx === -s.dx && dy === -s.dy && (s.dx || s.dy)));
-  if (!opts.length) opts = DIRS.filter(([dx, dy]) => isOpen(s.tx + dx, s.ty + dy));
-  if (!opts.length) { s.dx = 0; s.dy = 0; return; }
-  let pick;
-  if (s.kind === 2 || Math.random() < 0.12) pick = opts[Math.floor(Math.random() * opts.length)];
-  else { const dist = ([dx, dy]) => (s.tx + dx - tx) ** 2 + (s.ty + dy - ty) ** 2; opts.sort((a, b) => dist(a) - dist(b)); pick = G.power > 0 ? opts[opts.length - 1] : opts[0]; }
-  s.dx = pick[0]; s.dy = pick[1];
-}
+
+addEventListener("keyup", (e) => { if (!G.open) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, d = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 }[k]; if (d && d === G.move && !G.byStick) G.move = 0; });
+const rx = (v) => G.gx0 + v.c * RGX, ry = (v) => G.gy0 + v.r * RGY;
 function gUpdate(dt) {
   G.clock += dt; if (G.shake > 0) G.shake -= dt; if (G.banner > 0) G.banner -= dt;
+  for (const st of G.stars) { st[1] += st[2] * dt; if (st[1] > G.H) { st[1] = 0; st[0] = Math.random() * G.W; } }
   for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2 * dt; p.vy *= 1 - 2 * dt; p.life -= dt; }
   G.parts = G.parts.filter((p) => p.life > 0);
   if (G.mode !== "run") return;
   if (G.freeze > 0) {
     G.freeze -= dt; if (G.freeze > 0) return;
-    if (G.after === "level") { G.level++; newLevel(); } else if (G.after === "hit") { if (G.lives <= 0) { gDie(); return; } place(); }
+    if (G.after === "level") { G.level++; newWave(); } else if (G.after === "hit") { if (G.lives <= 0) { gDie(); return; } G.bombs = []; G.shots = []; } else if (G.after === "over") { gDie(); return; }
     G.after = ""; return;
   }
-  const h = G.her;
-  // turning straight back works at once, without waiting for the next corner
-  if (G.want && (h.dx || h.dy) && G.want[0] === -h.dx && G.want[1] === -h.dy) { h.tx += h.dx; h.ty += h.dy; h.dx = -h.dx; h.dy = -h.dy; h.p = 1 - h.p; if (h.dx) h.face = h.dx; }
-  walk(h, HER_SPEED, dt, herArrive); if (h.dx || h.dy) h.step += dt;
-  if (G.freeze > 0) return;
-  if (G.power > 0) { G.power -= dt; if (Math.random() < dt * 30) burst(1, px(h) + 6 + h.face * 8, py(h) + 2, 20, FIRE, 40); }
-  const sp = Math.min(7.4, SPIDER_SPEED + (G.level - 1) * 0.3);
-  for (const s of G.spiders) {
-    if (s.dead > 0) { s.dead -= dt; if (s.dead <= 0) { s.tx = G.den.mid; s.ty = G.den.y; s.dx = s.dy = 0; s.p = 0; s.wait = 1.5; } continue; }
-    if (s.wait > 0) { s.wait = Math.max(0, s.wait - dt); continue; }
-    walk(s, G.power > 0 ? sp * 0.6 : sp, dt, spiderArrive);
-    if (Math.abs(px(s) - px(h)) + Math.abs(py(s) - py(h)) < T * 0.8) {
-      if (G.power > 0) { G.combo++; G.score += 200 * G.combo; G.run += 3; s.dead = 4; G.shake = 0.15; burst(22, px(s) + 6, py(s) + 6, 200, FIRE.concat(s.col), 30); }
-      else { G.lives--; G.freeze = 1.1; G.after = "hit"; G.shake = 0.35; burst(30, px(h) + 6, py(h) + 6, 220, [G.hcol.W, G.hcol.Y, "#ff8a00", "#ffffff"]); break; }
-    }
+  // him
+  if (G.byStick && !stick) G.move = 0;
+  const left = G.ox + 12, right = G.ox + fieldW() - 12, top = G.oy, floor = G.oy + fieldH(), hy = hisY();
+  G.px = Math.max(left, Math.min(right, G.px + G.move * HIS_SPEED * dt)); if (G.move) G.step += dt;
+  G.fire -= dt; if (G.fire <= 0) { G.fire = FIRE_EVERY; G.shots.push({ x: G.px, y: hy - 4 }); }
+  for (const b of G.shots) b.y -= 300 * dt; G.shots = G.shots.filter((b) => b.y > top - 8);
+  // the rivals march side to side and step down at the edges; the fewer are left, the faster they go
+  const sp = (12 + G.level * 3) * (1 + (1 - G.rivals.length / G.total) * 2.4); G.gx0 += G.gdir * sp * dt;
+  let lo = Infinity, hi = -Infinity, low = 0; for (const v of G.rivals) { lo = Math.min(lo, rx(v)); hi = Math.max(hi, rx(v) + RW); low = Math.max(low, ry(v) + RH); }
+  if (hi > G.ox + fieldW() - 2 && G.gdir > 0) { G.gdir = -1; G.gy0 += 8; } else if (lo < G.ox + 2 && G.gdir < 0) { G.gdir = 1; G.gy0 += 8; }
+  if (low >= hy) { G.lives = 0; G.freeze = 1; G.after = "over"; G.shake = 0.4; burst(30, G.px, hy + 12, 220, FIRE); return; }
+  // their shots
+  G.bombT -= dt; if (G.bombT <= 0 && G.rivals.length) { G.bombT = Math.max(0.4, 1.3 - G.level * 0.08) * (0.6 + Math.random() * 0.8); const col = G.rivals[Math.floor(Math.random() * G.rivals.length)].c, v = G.rivals.filter((q) => q.c === col).sort((a, b) => b.r - a.r)[0]; G.bombs.push({ x: rx(v) + RW / 2, y: ry(v) + RH }); }
+  for (const b of G.bombs) b.y += (100 + G.level * 8) * dt; G.bombs = G.bombs.filter((b) => b.y < floor);
+  // the 8 ball
+  if (G.ball) { G.ball.x += G.ball.d * 70 * dt; if (G.ball.x < G.ox - 20 || G.ball.x > G.ox + fieldW() + 20) G.ball = null; }
+  else { G.ballT -= dt; if (G.ballT <= 0) { const d = Math.random() < 0.5 ? 1 : -1; G.ball = { x: d > 0 ? G.ox - 16 : G.ox + fieldW() + 16, d }; G.ballT = 10 + Math.random() * 8; } }
+  // what his fire hits
+  for (const b of G.shots) {
+    if (b.dead) continue;
+    if (G.ball && Math.abs(b.x - G.ball.x) < 10 && b.y < top + 18 && b.y > top - 2) { b.dead = true; G.score += 100; G.run += 3; burst(24, G.ball.x, top + 8, 200, ["#ffffff", "#ffd400", "#160b02"], 20); G.ball = null; continue; }
+    for (const v of G.rivals) { const x = rx(v), y = ry(v); if (b.x > x - 1 && b.x < x + RW + 1 && b.y > y && b.y < y + RH) { b.dead = v.dead = true; G.score += v.kind[1]; if (++G.kills % 5 === 0) G.run++; burst(12, x + RW / 2, y + RH / 2, 160, [v.kind[0], "#ffd400", "#ffffff"]); break; } }
   }
+  G.shots = G.shots.filter((b) => !b.dead); G.rivals = G.rivals.filter((v) => !v.dead);
+  if (!G.rivals.length) { G.freeze = 1.2; G.after = "level"; G.run += 10; burst(40, G.px, hy, 260, FIRE, 40); return; }
+  // what hits him
+  for (const b of G.bombs) if (Math.abs(b.x - G.px) < 10 && b.y > hy + 2 && b.y < hy + 26) { G.lives--; G.freeze = 1; G.after = "hit"; G.shake = 0.35; burst(30, G.px, hy + 12, 220, [G.hcol.M, G.hcol.Y, "#e23a1c", "#ffffff"]); break; }
 }
 function sprite(c, rows, x, y, s, col, flip) { for (let r = 0; r < rows.length; r++) { const row = rows[r], n = row.length; for (let q = 0; q < n; q++) { const k = col[row[flip ? n - 1 - q : q]]; if (k) { c.fillStyle = k; c.fillRect(x + q * s, y + r * s, s, s); } } } }
 function drawHer(c, x, y, s, cols, frame, face) { sprite(c, HER[frame], x, y, s, cols, face < 0); }
-function drawSword(c, x, y, s, face) { sprite(c, SWORD, x, y, s, { W: Math.floor(G.clock * 10) % 2 ? "#ffe9c2" : "#ffb52e", G: "#ffd95a", H: "#7a4a2a" }, face < 0); }
 function drawHeart(c, x, y, col) { const H = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]; c.fillStyle = col || "#ff8a00"; for (let r = 0; r < 6; r++) for (let q = 0; q < 7; q++) if (H[r][q] === "X") c.fillRect(x + q, y + r, 1, 1); }
 function gDraw() {
-  const W = G.W, H = G.H, c = gx, h = G.her;
+  const W = G.W, H = G.H, c = gx, hy = hisY(), floor = G.oy + fieldH();
   c.save(); if (G.shake > 0) c.translate(Math.round((Math.random() - 0.5) * 5), Math.round((Math.random() - 0.5) * 5));
-  const bgc = c.createLinearGradient(0, 0, 0, H); bgc.addColorStop(0, "#160b02"); bgc.addColorStop(1, "#3a1c04");
+  const bgc = c.createLinearGradient(0, 0, 0, H); bgc.addColorStop(0, "#0d0702"); bgc.addColorStop(1, "#3a1c04");
   c.fillStyle = bgc; c.fillRect(-6, -6, W + 12, H + 12);
-  c.drawImage(G.maze, G.ox, G.oy);
-  for (const [k, d] of G.dots) { const x = G.ox + (k % G.cols) * T, y = G.oy + Math.floor(k / G.cols) * T; if (d === 1) { c.fillStyle = "#ffe08a"; c.fillRect(x + 5, y + 5, 2, 2); } else drawSword(c, x + 2, y + 2 + Math.round(Math.sin(G.clock * 5)), 1, 1); }
-  if (G.mode !== "over") {
-    const ending = G.power > 0 && G.power < 2 && Math.floor(G.clock * 8) % 2;
-    for (const s of G.spiders) { if (s.dead > 0) continue; const col = G.power > 0 && !ending ? "#e6dcc8" : s.col; sprite(c, SPIDER[Math.floor(G.clock * 8 + s.kind) % 2], Math.round(px(s)), Math.round(py(s)) + (s.wait > 0 ? Math.round(Math.sin(G.clock * 6 + s.kind)) : 0), 1, { X: col, W: "#ffffff", K: "#160b02" }, false); }
-    if (!(G.after === "hit" && G.freeze > 0)) {
-      const x = Math.round(px(h)), y = Math.round(py(h));
-      drawHer(c, x, y, 1, G.hcol, Math.floor(h.step * 9) % 2, h.face);
-      if (G.power > 0 && !ending) drawSword(c, x + (h.face > 0 ? 9 : -5), y - 1, 1, h.face);
-    }
+  c.fillStyle = "rgba(255,233,194,0.5)"; for (const st of G.stars) c.fillRect(Math.round(st[0]), Math.round(st[1]), 1, 1);
+  c.fillStyle = "#ff8a00"; c.fillRect(G.ox, floor, fieldW(), 2); c.fillStyle = "#c45a00"; for (let x = G.ox; x < G.ox + fieldW(); x += 8) c.fillRect(x, floor + 3, 4, 1);   // the ring floor
+  if (G.mode !== "ready") {
+    const f = Math.floor(G.clock * 3) % 2;
+    for (const v of G.rivals) sprite(c, RIVAL[f], Math.round(rx(v)), Math.round(ry(v)), 2, { X: v.kind[0], W: "#ffffff", K: "#160b02", Y: "#ffd400" }, false);
+    if (G.ball) sprite(c, BALL, Math.round(G.ball.x - 8), G.oy + 2, 2, { K: "#160b02", W: "#ffffff" }, false);
+    c.fillStyle = "#ffd400"; for (const b of G.shots) { c.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 6, 2, 6); c.fillStyle = "#ff8a00"; c.fillRect(Math.round(b.x) - 1, Math.round(b.y), 2, 2); c.fillStyle = "#ffd400"; }
+    for (const b of G.bombs) { const z = Math.floor(G.clock * 12 + b.x) % 2; c.fillStyle = "#e23a1c"; c.fillRect(Math.round(b.x) - 1 + z, Math.round(b.y) - 6, 2, 3); c.fillRect(Math.round(b.x) - z, Math.round(b.y) - 3, 2, 3); }
+    if (G.mode !== "over" && !(G.freeze > 0 && G.after !== "level" && Math.floor(G.clock * 12) % 2)) drawHer(c, Math.round(G.px) - 12, hy, 2, G.hcol, Math.floor(G.step * 9) % 2, G.move < 0 ? -1 : 1);
   }
   for (const p of G.parts) { c.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5)); c.fillStyle = p.c; c.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
   c.globalAlpha = 1; c.restore();
   const top = G.land ? 12 : 36, left = G.land ? 76 : 94, shadow = (s, x, y, col) => { c.fillStyle = "rgba(30,14,2,0.7)"; c.fillText(s, x + 1, y + 1); c.fillStyle = col; c.fillText(s, x, y); };
   c.font = PF8; c.textBaseline = "top"; c.textAlign = "right"; shadow(G.mode === "run" ? String(G.score) : "HI " + Math.max(G.best, G.score), W - 8, top + 1, "#fff");
-  if (G.mode === "run") { for (let i = 0; i < G.lives; i++) drawHeart(c, left + i * 10, top + 2); c.textAlign = "left"; shadow("LV " + G.level, left + LIVES * 10 + 6, top + 1, "#ffd95a"); if (G.power > 0) { c.fillStyle = "#ffb52e"; c.fillRect(left, top + 14, Math.round(G.power * 6), 2); } }
+  if (G.mode === "run") { for (let i = 0; i < G.lives; i++) drawHeart(c, left + i * 10, top + 2); c.textAlign = "left"; shadow("WAVE " + G.level, left + LIVES * 10 + 6, top + 1, "#ffd400"); }
   drawStick(c);
   if (G.paused) { c.fillStyle = "rgba(30,14,2,0.45)"; c.fillRect(0, 0, W, H); }
-  c.textAlign = "center"; const fh = G.rows * T, mid = Math.round(G.oy + Math.max(8, (fh - 150) / 2));
+  c.textAlign = "center"; const mid = Math.round(G.oy + Math.max(8, (fieldH() - 160) / 2));
   if (G.mode === "ready") {
     c.fillStyle = "rgba(22,11,2,0.78)"; c.fillRect(0, G.oy - 3, W, H);
-    c.font = PF16; shadow("DONOTELLO MAZE", W / 2, mid, "#fff");
-    drawHer(c, Math.round(W / 2 - 30), mid + 30, 3, G.hcol, Math.floor(G.clock * 4) % 2, 1); drawSword(c, Math.round(W / 2 + 2), mid + 26, 3, 1);
-    if (Math.random() < 0.5) burst(1, W / 2 + 20, mid + 30, 16, FIRE, 30);
-    c.font = PF8; shadow("PICK UP EVERY DOT", W / 2, mid + 76, "#fff"); shadow("RUN FROM THE SPIDERS", W / 2, mid + 90, "#ffe9c2");
-    shadow("GRAB A FIRE SWORD TO BURN THEM", W / 2, mid + 104, "#ffe9c2");
-    if (Math.floor(G.clock * 2) % 2) shadow(coarse ? "TAP TO START" : "SPACE = START", W / 2, mid + 124, "#ffd95a");
-    c.font = PF8; shadow(coarse ? "DRAG THE PINK STICK = MOVE" : "ARROWS OR W A S D = MOVE", W / 2, mid + 142, "rgba(255,255,255,0.6)");
-  } else if (G.mode === "run" && G.banner > 0) { c.globalAlpha = Math.min(1, G.banner * 2); c.font = PF16; shadow("LEVEL " + G.level, W / 2, G.oy + G.den.y0 * T - 20, "#ffd95a"); c.globalAlpha = 1; }
+    c.font = PF16; shadow("DONOTELLO", W / 2, mid, "#fff"); shadow("INVADERS", W / 2, mid + 20, "#ff8a00");
+    const f = Math.floor(G.clock * 3) % 2; for (let i = 0; i < 3; i++) sprite(c, RIVAL[f], Math.round(W / 2 - 42 + i * 32), mid + 46, 2, { X: RIVAL_ROWS[i][0], W: "#ffffff", K: "#160b02", Y: "#ffd400" }, false);
+    drawHer(c, Math.round(W / 2 - 12), mid + 72, 2, G.hcol, Math.floor(G.clock * 4) % 2, 1);
+    c.font = PF8; shadow("KNOCK OUT EVERY RIVAL", W / 2, mid + 104, "#fff"); shadow("DODGE WHAT THEY THROW", W / 2, mid + 118, "#ffe9c2");
+    if (Math.floor(G.clock * 2) % 2) shadow(coarse ? "TAP TO START" : "SPACE = START", W / 2, mid + 138, "#ffd400");
+    shadow(coarse ? "DRAG THE STICK = MOVE" : "LEFT / RIGHT OR A / D = MOVE", W / 2, mid + 154, "rgba(255,255,255,0.6)");
+  } else if (G.mode === "run" && G.banner > 0) { c.globalAlpha = Math.min(1, G.banner * 2); c.font = PF16; shadow("WAVE " + G.level, W / 2, G.oy + Math.round(fieldH() / 2), "#ffd400"); c.globalAlpha = 1; }
 }
 function gLoop(now) { const dt = Math.max(0, Math.min(0.05, (now - G.last) / 1000)); G.last = now; if (!G.paused) gUpdate(dt); gDraw(); G.raf = requestAnimationFrame(gLoop); }
 // the phone turns on its side for the game when the window is wide enough for it
@@ -800,16 +738,14 @@ function openGame() {
   const ph = $("phone"), sc = document.querySelector(".screen"), land = innerWidth >= ph.offsetHeight + 40;
   G.land = land; const w = land ? sc.clientHeight : sc.clientWidth, h = land ? sc.clientWidth : sc.clientHeight;
   if (land) { G.H = 240; G.W = Math.round(240 * w / h); } else { G.W = 300; G.H = Math.max(390, Math.round(300 * h / w)); }
-  // the maze fills what is left under the score line. It needs an odd number of squares each way (and 3, 7, 11... across, so the middle lines up).
-  const top = land ? 34 : 58; let cols = Math.floor((G.W - 8) / T), rows = Math.floor((G.H - top - 6) / T);
-  while (cols % 4 !== 3) cols--; if (rows % 2 === 0) rows--; if (!land) rows = Math.min(rows, 29);
-  G.cols = cols; G.rows = rows; G.ox = Math.floor((G.W - cols * T) / 2); G.oy = land ? top + Math.floor((G.H - top - rows * T) / 2) : top;
+  const top = land ? 34 : 58; let cols = Math.floor((G.W - 8) / T), rows = Math.floor((G.H - top - 6) / T); if (!land) rows = Math.min(rows, 29);
+  G.cols = cols; G.rows = rows; G.ox = Math.floor((G.W - cols * T) / 2); G.oy = top;
   gcv.width = G.W; gcv.height = G.H; gx.imageSmoothingEnabled = false;
   $("game").style.setProperty("--gw", w + "px"); $("game").style.setProperty("--gh", h + "px");
   $("game").classList.toggle("land", land); void ph.offsetWidth; ph.classList.toggle("land", land);
   $("np").style.transform = land ? `translateY(${-(ph.offsetHeight - ph.offsetWidth) / 2}px)` : "";
   G.open = true; G.mode = "ready"; gReset(); pick(-1); $("game").classList.add("on"); $("np").classList.remove("menu"); $("wwrap").classList.remove("menu");
-  $("hint").textContent = "arrows = move · esc = pause"; showClip();
+  $("hint").textContent = "left / right = move · esc = pause"; showClip();
   G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(gLoop);
 }
 function closeGame() {

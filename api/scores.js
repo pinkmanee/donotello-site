@@ -1,11 +1,11 @@
-// THE SHARED SCOREBOARD for the maze game: everybody's best score, by name.
+// THE SHARED SCOREBOARD for the invaders game: everybody's best score, by name.
 // The game asks this file for the top 10, and sends a name + score when somebody saves.
 // It keeps them in the Upstash database. It needs these two settings in the Vercel project
 // (Settings > Environment Variables), the same two the pinkmane site uses:
 //   UPSTASH_REDIS_REST_URL   and   UPSTASH_REDIS_REST_TOKEN
 //   (or KV_REST_API_URL and KV_REST_API_TOKEN, if that is how they are named there)
 // Without them this file answers "no database" and the game quietly keeps scores on the device instead.
-const KEY = "dn:maze:scores";
+const KEY = "dn:invaders:scores";
 const DB_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
